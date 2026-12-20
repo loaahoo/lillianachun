@@ -51,6 +51,37 @@ export default function PlanningPage() {
               ))}
             </dl>
           </div>
+          <div className="mb-10 rounded-[1.5rem] border border-gold/25 bg-shell p-6 shadow-sm sm:p-8">
+            <div className="flex flex-col gap-2 text-center sm:text-left">
+              <p className="font-script text-3xl text-hibiscus">Setup crew</p>
+              <h2 className="font-display text-3xl font-semibold text-lagoon-deep">Hall Layout</h2>
+              <p className="text-ink/70">
+                4 luau rows of 7 tables (224 seats), food line and dessert on the west wall
+                2 ft off the wall for servers, photo booth in the southeast corner, picture
+                table on the south wall, welcome and gift tables inside the southwest entrance.
+                Nanna&apos;s table heads the first row. Hula and dances perform on the stage
+                behind the north wall.
+              </p>
+            </div>
+            <a href="/images/hall-layout.svg" target="_blank" rel="noreferrer" className="mt-6 block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/hall-layout.svg"
+                alt="Hall layout for Nanna's 100th birthday at Makakilo Stake Center"
+                className="mx-auto w-full max-w-3xl rounded-xl border border-gold/25 bg-white shadow-sm"
+              />
+            </a>
+            <p className="mt-4 text-center">
+              <a
+                href="/images/hall-layout.svg"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-lagoon-deep underline"
+              >
+                Open the printable layout
+              </a>
+            </p>
+          </div>
           <BudgetTracker />
           <ContributionTracker />
           <PlanningBoard />
