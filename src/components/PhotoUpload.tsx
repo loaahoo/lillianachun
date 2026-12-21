@@ -3,8 +3,8 @@
 import { useCallback, useRef, useState } from "react";
 import { Pikake } from "@/components/TropicalDecor";
 
-const ACCEPTED = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
-const MAX_SIZE = 10 * 1024 * 1024; // 10 MB, matches the API
+const ACCEPTED = /\.(jpe?g|png|webp|gif|heic|heif|mp4|mov|webm)$/i;
+const MAX_SIZE = 50 * 1024 * 1024; // 50 MB videos, 10 MB photos enforced by API
 const MAX_BATCH = 100;
 
 type ItemStatus = "queued" | "uploading" | "done" | "error";
@@ -18,7 +18,7 @@ interface QueueItem {
 }
 
 function isImage(file: File): boolean {
-  return file.type.startsWith("image/") || ACCEPTED.test(file.name);
+  return file.type.startsWith("image/") || file.type.startsWith("video/") || ACCEPTED.test(file.name);
 }
 
 /** Recursively walk a dropped directory entry collecting image files. */
@@ -86,7 +86,7 @@ export default function PhotoUpload() {
           file,
           preview: URL.createObjectURL(file),
           status: (file.size > MAX_SIZE ? "error" : "queued") as ItemStatus,
-          error: file.size > MAX_SIZE ? "Over 10 MB" : undefined,
+          error: file.size > MAX_SIZE ? "Over 50 MB" : undefined,
         }));
       return [...prev, ...additions];
     });
@@ -106,7 +106,7 @@ export default function PhotoUpload() {
     if (busy) return;
     const files = await filesFromDrop(e.dataTransfer);
     if (files.length === 0) {
-      setFormError("No images found in what you dropped — try JPG, PNG, WebP, GIF or HEIC files.");
+      setFormError("No photos or videos found in what you dropped — try JPG, PNG, WebP, GIF, HEIC, MP4 or MOV files.");
       return;
     }
     addFiles(files);
@@ -235,7 +235,7 @@ export default function PhotoUpload() {
             : "Drag & drop photos — or even whole folders — here"}
         </p>
         <p className="text-xs text-ink/60">
-          JPG, PNG, WebP, GIF or HEIC · up to 10 MB each · up to {MAX_BATCH} at a time
+          Photos up to 10 MB, videos (MP4/MOV) up to 50 MB · up to {MAX_BATCH} at a time
         </p>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
           <button
@@ -256,7 +256,7 @@ export default function PhotoUpload() {
         <input
           ref={inputRef}
           type="file"
-          accept="image/*,.heic,.heif"
+          accept="image/*,video/mp4,video/quicktime,video/webm,.heic,.heif"
           multiple
           className="sr-only"
           onChange={e => addFiles(Array.from(e.target.files ?? []))}

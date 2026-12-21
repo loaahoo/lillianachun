@@ -3,8 +3,9 @@ import { put } from "@vercel/blob";
 import { db, photos } from "@/db";
 import { getBoolSetting } from "@/lib/settings";
 
-const MAX_SIZE = 10 * 1024 * 1024; // 10 MB
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif"];
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
+const MAX_VIDEO_SIZE = 50 * 1024 * 1024; // 50 MB
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif", "video/mp4", "video/quicktime", "video/webm"];
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,16 +15,20 @@ export async function POST(req: NextRequest) {
     const caption = String(form.get("caption") ?? "").trim() || null;
 
     if (!(file instanceof File)) {
-      return NextResponse.json({ error: "No image file provided." }, { status: 400 });
+      return NextResponse.json({ error: "No photo or video file provided." }, { status: 400 });
     }
     if (!uploaderName) {
       return NextResponse.json({ error: "Please tell us your name." }, { status: 400 });
     }
     if (!ALLOWED_TYPES.includes(file.type)) {
-      return NextResponse.json({ error: "Please upload an image file (JPG, PNG, WebP, GIF, or HEIC)." }, { status: 400 });
+      return NextResponse.json({ error: "Please upload a photo (JPG, PNG, WebP, GIF, or HEIC) or a video (MP4, MOV, or WebM)." }, { status: 400 });
     }
-    if (file.size > MAX_SIZE) {
-      return NextResponse.json({ error: "Image is too large (max 10 MB)." }, { status: 400 });
+    const maxSize = file.type.startsWith("video/") ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE;
+    if (file.size > maxSize) {
+      return NextResponse.json(
+        { error: file.type.startsWith("video/") ? "Video is too large (max 50 MB)." : "Image is too large (max 10 MB)." },
+        { status: 400 }
+      );
     }
 
     if (!process.env.BLOB_READ_WRITE_TOKEN) {

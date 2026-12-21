@@ -11,6 +11,7 @@ export async function GET() {
         id: photos.id,
         uploaderName: photos.uploaderName,
         caption: photos.caption,
+        mimeType: photos.mimeType,
         createdAt: photos.createdAt,
       })
       .from(photos)

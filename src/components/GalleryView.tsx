@@ -10,6 +10,7 @@ interface ApprovedPhoto {
   id: number;
   uploaderName: string;
   caption: string | null;
+  mimeType: string | null;
   url: string;
 }
 
@@ -40,12 +41,14 @@ export default function GalleryView() {
     [photos.length]
   );
 
-  // Auto-advance
+  const isVideo = (p?: ApprovedPhoto) => !!p?.mimeType?.startsWith("video/");
+
+  // Auto-advance (videos advance when they finish playing)
   useEffect(() => {
-    if (!playing || photos.length < 2) return;
+    if (!playing || photos.length < 2 || isVideo(photos[index])) return;
     const t = setInterval(next, SLIDE_MS);
     return () => clearInterval(t);
-  }, [playing, photos.length, next]);
+  }, [playing, photos, index, next]);
 
   // Keyboard controls
   useEffect(() => {
@@ -121,23 +124,37 @@ export default function GalleryView() {
       onMouseMove={pokeUi}
       onTouchStart={pokeUi}
     >
-      {/* Blurred backdrop */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={current.url}
-        alt=""
-        aria-hidden
-        className="absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl"
-      />
+      {/* Blurred backdrop (photos only) */}
+      {!isVideo(current) && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={current.url}
+          alt=""
+          aria-hidden
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-2xl"
+        />
+      )}
 
       {/* Main slide */}
       <figure key={current.id} className="animate-fade-slow relative z-10 flex h-screen w-full flex-col items-center justify-center p-4 pb-24">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={current.url}
-          alt={current.caption ?? `Photo of Nanna shared by ${current.uploaderName}`}
-          className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
-        />
+        {isVideo(current) ? (
+          <video
+            src={current.url}
+            autoPlay
+            muted
+            playsInline
+            controls
+            onEnded={() => playing && next()}
+            className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
+          />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={current.url}
+            alt={current.caption ?? `Photo of Nanna shared by ${current.uploaderName}`}
+            className="max-h-full max-w-full rounded-lg object-contain shadow-2xl"
+          />
+        )}
         <figcaption className="absolute bottom-8 left-1/2 w-[min(90%,40rem)] -translate-x-1/2 rounded-2xl bg-black/60 px-6 py-3 text-center text-white backdrop-blur">
           {current.caption && <p className="text-lg">{current.caption}</p>}
           <p className="text-sm text-white/70">
