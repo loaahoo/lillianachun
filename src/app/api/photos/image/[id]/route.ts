@@ -40,6 +40,22 @@ export async function GET(
     if (!upstream.ok || !upstream.body) {
       return NextResponse.json({ error: "Image unavailable." }, { status: 502 });
     }
+    // HEIC/HEIF (iPhone photos) do not render in most browsers, so convert
+    // to JPEG on the fly. The CDN cache header below means each photo is
+    // only converted once per cache window.
+    const mime = photo.mimeType ?? upstream.headers.get("content-type") ?? "";
+    if (mime === "image/heic" || mime === "image/heif") {
+      const input = Buffer.from(await upstream.arrayBuffer());
+      const convert = (await import("heic-convert")).default;
+      const jpeg = await convert({ buffer: input, format: "JPEG", quality: 0.85 });
+      return new NextResponse(Buffer.from(jpeg), {
+        status: 200,
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Cache-Control": "public, max-age=3600, s-maxage=86400",
+        },
+      });
+    }
     return new NextResponse(upstream.body, {
       status: 200,
       headers: {
