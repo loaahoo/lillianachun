@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { upload } from "@vercel/blob/client";
 import { Pikake } from "@/components/TropicalDecor";
 
 const ACCEPTED = /\.(jpe?g|png|webp|gif|heic|heif|mp4|mov|webm)$/i;
-const MAX_SIZE = 50 * 1024 * 1024; // 50 MB videos, 10 MB photos enforced by API
+const MAX_VIDEO_SIZE = 200 * 1024 * 1024; // 200 MB, direct-to-Blob upload
+const MAX_IMAGE_SIZE = 25 * 1024 * 1024; // 25 MB
 const MAX_BATCH = 100;
 
 type ItemStatus = "queued" | "uploading" | "done" | "error";
@@ -19,6 +21,27 @@ interface QueueItem {
 
 function isImage(file: File): boolean {
   return file.type.startsWith("image/") || file.type.startsWith("video/") || ACCEPTED.test(file.name);
+}
+
+function mimeFor(file: File): string {
+  if (file.type) return file.type;
+  const ext = file.name.split(".").pop()?.toLowerCase();
+  const map: Record<string, string> = {
+    jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+    webp: "image/webp", gif: "image/gif", heic: "image/heic",
+    heif: "image/heif", mp4: "video/mp4", mov: "video/quicktime",
+    webm: "video/webm",
+  };
+  return map[ext ?? ""] ?? "";
+}
+
+function maxSizeFor(file: File): number {
+  return mimeFor(file).startsWith("video/") ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE;
+}
+
+function sizeError(file: File): string | undefined {
+  if (file.size <= maxSizeFor(file)) return undefined;
+  return mimeFor(file).startsWith("video/") ? "Video over 200 MB" : "Photo over 25 MB";
 }
 
 /** Recursively walk a dropped directory entry collecting image files. */
@@ -85,8 +108,8 @@ export default function PhotoUpload({ source }: { source?: string } = {}) {
           id: `f${nextId++}`,
           file,
           preview: URL.createObjectURL(file),
-          status: (file.size > MAX_SIZE ? "error" : "queued") as ItemStatus,
-          error: file.size > MAX_SIZE ? "Over 50 MB" : undefined,
+          status: (sizeError(file) ? "error" : "queued") as ItemStatus,
+          error: sizeError(file),
         }));
       return [...prev, ...additions];
     });
@@ -113,13 +136,42 @@ export default function PhotoUpload({ source }: { source?: string } = {}) {
   }
 
   async function uploadOne(item: QueueItem): Promise<boolean> {
-    const form = new FormData();
-    form.append("file", item.file);
-    form.append("uploaderName", name.trim());
-    form.append("caption", caption.trim());
-    if (source) form.append("source", source);
     try {
-      const res = await fetch("/api/photos/upload", { method: "POST", body: form });
+      // Upload straight from the browser to Vercel Blob so phone videos
+      // aren't blocked by the ~4.5 MB serverless request-body limit.
+      const safeName = item.file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      const pathname = `nanna-photos/${Date.now()}-${safeName}`;
+      const mimeType = mimeFor(item.file);
+      const attempt = (access: "public" | "private") =>
+        upload(pathname, item.file, {
+          access,
+          handleUploadUrl: "/api/photos/blob-upload",
+          contentType: mimeType,
+          multipart: item.file.size > 10 * 1024 * 1024,
+        });
+      let blob;
+      try {
+        blob = await attempt("public");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message.toLowerCase() : "";
+        if (msg.includes("private") || msg.includes("access")) {
+          blob = await attempt("private");
+        } else {
+          throw err;
+        }
+      }
+      const res = await fetch("/api/photos/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          url: blob.url,
+          pathname: blob.pathname,
+          mimeType,
+          uploaderName: name.trim(),
+          caption: caption.trim(),
+          source,
+        }),
+      });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Upload failed");
       setQueue(prev => prev.map(i => (i.id === item.id ? { ...i, status: "done" } : i)));
@@ -147,7 +199,7 @@ export default function PhotoUpload({ source }: { source?: string } = {}) {
     setBusy(true);
     setFinished(null);
 
-    const uploadable = pending.filter(i => i.file.size <= MAX_SIZE);
+    const uploadable = pending.filter(i => !sizeError(i.file));
     setQueue(prev =>
       prev.map(i => (uploadable.some(u => u.id === i.id) ? { ...i, status: "uploading", error: undefined } : i))
     );
@@ -229,10 +281,10 @@ export default function PhotoUpload({ source }: { source?: string } = {}) {
         <p className="font-semibold text-ocean-deep">
           {dragOver
             ? "Drop them right here!"
-            : "Drag & drop photos — or even whole folders — here"}
+            : "Drag & drop photos and videos — or even whole folders — here"}
         </p>
         <p className="text-xs text-ink/60">
-          Photos up to 10 MB, videos (MP4/MOV) up to 50 MB · up to {MAX_BATCH} at a time
+          Photos up to 25 MB, videos (MP4/MOV) up to 200 MB · up to {MAX_BATCH} at a time
         </p>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
           <button
