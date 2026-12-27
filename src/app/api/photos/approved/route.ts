@@ -1,17 +1,20 @@
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db, photos } from "@/db";
+import { ensurePhotoFolders } from "@/lib/folders";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
+    await ensurePhotoFolders();
     const rows = await db
       .select({
         id: photos.id,
         uploaderName: photos.uploaderName,
         caption: photos.caption,
         mimeType: photos.mimeType,
+        folderId: photos.folderId,
         createdAt: photos.createdAt,
       })
       .from(photos)

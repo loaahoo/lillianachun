@@ -11,13 +11,23 @@ interface ApprovedPhoto {
   uploaderName: string;
   caption: string | null;
   mimeType: string | null;
+  folderId: number | null;
   url: string;
+}
+
+interface GalleryFolder {
+  id: number;
+  name: string;
+  slug: string;
+  count: number;
 }
 
 const SLIDE_MS = 6000;
 
 export default function GalleryView() {
-  const [photos, setPhotos] = useState<ApprovedPhoto[]>([]);
+  const [allPhotos, setAllPhotos] = useState<ApprovedPhoto[]>([]);
+  const [folders, setFolders] = useState<GalleryFolder[]>([]);
+  const [folderId, setFolderId] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -25,12 +35,50 @@ export default function GalleryView() {
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    fetch("/api/photos/approved")
-      .then((r) => r.json())
-      .then((d) => setPhotos(shuffle(d.photos ?? [])))
-      .catch(() => setPhotos([]))
+    Promise.all([
+      fetch("/api/photos/approved").then((r) => r.json()).catch(() => ({ photos: [] })),
+      fetch("/api/photos/folders").then((r) => r.json()).catch(() => ({ folders: [] })),
+    ])
+      .then(([d, f]) => {
+        setAllPhotos(shuffle(d.photos ?? []));
+        setFolders(f.folders ?? []);
+      })
       .finally(() => setLoaded(true));
   }, []);
+
+  const photos =
+    folderId === null ? allPhotos : allPhotos.filter((p) => p.folderId === folderId);
+
+  function pickFolder(id: number | null) {
+    setFolderId(id);
+    setIndex(0);
+    setPlaying(true);
+    pokeUi();
+  }
+
+  const folderTabs = (
+    <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
+      <button
+        onClick={() => pickFolder(null)}
+        className={`rounded-full px-4 py-1.5 text-sm font-bold backdrop-blur transition-colors ${
+          folderId === null ? "bg-hibiscus text-white" : "bg-white/15 text-white hover:bg-white/25"
+        }`}
+      >
+        All Photos ({allPhotos.length})
+      </button>
+      {folders.map((f) => (
+        <button
+          key={f.id}
+          onClick={() => pickFolder(f.id)}
+          className={`rounded-full px-4 py-1.5 text-sm font-bold backdrop-blur transition-colors ${
+            folderId === f.id ? "bg-hibiscus text-white" : "bg-white/15 text-white hover:bg-white/25"
+          }`}
+        >
+          📁 {f.name} ({f.count})
+        </button>
+      ))}
+    </div>
+  );
 
   const next = useCallback(
     () => setIndex((i) => (photos.length ? (i + 1) % photos.length : 0)),
@@ -94,7 +142,7 @@ export default function GalleryView() {
     );
   }
 
-  if (photos.length === 0) {
+  if (allPhotos.length === 0) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-black px-4 text-center text-white">
         <Pikake className="h-14 w-14 text-white/80" />
@@ -116,7 +164,30 @@ export default function GalleryView() {
     );
   }
 
-  const current = photos[index];
+  if (photos.length === 0) {
+    const folderName = folders.find((f) => f.id === folderId)?.name ?? "This folder";
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-black px-4 text-center text-white">
+        {folderTabs}
+        <Pikake className="h-14 w-14 text-white/80" />
+        <h1 className="font-display text-3xl">{folderName}</h1>
+        <p className="max-w-md text-white/70">
+          No photos in this folder yet. Check back soon, or share yours.
+        </p>
+        <Link
+          href="/party-upload"
+          className="mt-2 rounded-full bg-hibiscus px-8 py-3 font-bold text-white transition-colors hover:bg-hibiscus/90"
+        >
+          Share party photos &amp; videos
+        </Link>
+        <Link href="/" className="text-sm text-white/60 underline hover:text-white">
+          Back to home
+        </Link>
+      </div>
+    );
+  }
+
+  const current = photos[Math.min(index, photos.length - 1)];
 
   return (
     <div
@@ -195,6 +266,14 @@ export default function GalleryView() {
             ⛶ Fullscreen
           </button>
         </div>
+      </div>
+
+      <div
+        className={`absolute inset-x-0 top-16 z-20 flex justify-center px-4 transition-opacity duration-500 sm:top-20 ${
+          showUi ? "opacity-100" : "opacity-0"
+        }`}
+      >
+        {folderTabs}
       </div>
 
       <button

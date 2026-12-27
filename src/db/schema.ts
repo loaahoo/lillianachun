@@ -51,8 +51,19 @@ export const photos = pgTable("photos", {
   blobPathname: text("blob_pathname").notNull(),
   mimeType: varchar("mime_type", { length: 100 }),
   status: photoStatusEnum("status").notNull().default("pending"),
+  /** Folder the photo belongs to; NULL = legacy pre-party gallery photo. */
+  folderId: integer("folder_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   reviewedAt: timestamp("reviewed_at"),
+});
+
+/** Gallery folders/albums (e.g. Party Photos, Pictures with Nanna). */
+export const photoFolders = pgTable("photo_folders", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 200 }).notNull(),
+  slug: varchar("slug", { length: 200 }).notNull().unique(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 /** Admin users for the review portal (email/password auth). */
@@ -116,6 +127,7 @@ export const budgetItems = pgTable("budget_items", {
 
 export type Rsvp = typeof rsvps.$inferSelect;
 export type Photo = typeof photos.$inferSelect;
+export type PhotoFolder = typeof photoFolders.$inferSelect;
 export type Admin = typeof admins.$inferSelect;
 export type Setting = typeof settings.$inferSelect;
 export type Workstream = typeof workstreams.$inferSelect;

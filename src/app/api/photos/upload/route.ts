@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { db, photos } from "@/db";
 import { getBoolSetting } from "@/lib/settings";
+import { getFolderBySlug, PARTY_FOLDER_SLUG } from "@/lib/folders";
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10 MB
 const MAX_VIDEO_SIZE = 50 * 1024 * 1024; // 50 MB
@@ -65,10 +66,13 @@ export async function POST(req: NextRequest) {
     }
 
     const requireApproval = await getBoolSetting("requirePhotoApproval", true);
+    // All guest uploads land in the Party Photos folder.
+    const partyFolder = await getFolderBySlug(PARTY_FOLDER_SLUG).catch(() => null);
 
     const inserted = await db.insert(photos).values({
       uploaderName,
       caption,
+      folderId: partyFolder?.id ?? null,
       // For private stores the raw URL is not publicly readable; images are
       // always served through /api/photos/image/[id], which signs a URL.
       url: blob.url,

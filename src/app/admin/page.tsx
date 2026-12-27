@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import AccountPanel from "@/components/AccountPanel";
+import AdminBulkUpload from "@/components/AdminBulkUpload";
 import BudgetAdmin from "@/components/BudgetAdmin";
 import ContributionAdmin from "@/components/ContributionAdmin";
 import MusicAdmin from "@/components/MusicAdmin";
@@ -15,6 +16,7 @@ interface AdminPhoto {
   caption: string | null;
   url: string;
   status: "pending" | "approved" | "rejected";
+  folderId: number | null;
   createdAt: string;
 }
 
@@ -30,6 +32,7 @@ interface AdminRsvp {
 }
 
 type Tab =
+  | "bulk"
   | "pending"
   | "approved"
   | "rejected"
@@ -136,6 +139,7 @@ export default function AdminPage() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [me, setMe] = useState<AdminMe | null>(null);
   const [photos, setPhotos] = useState<AdminPhoto[]>([]);
+  const [folders, setFolders] = useState<{ id: number; name: string }[]>([]);
   const [rsvps, setRsvps] = useState<AdminRsvp[]>([]);
   const [totalGuests, setTotalGuests] = useState(0);
   const [tab, setTab] = useState<Tab>("pending");
@@ -279,8 +283,9 @@ export default function AdminPage() {
       setAuthed(true);
       // Someone on a temporary password only sees the "choose a password" screen.
       if (meBody.admin.mustChangePassword) return;
-      const [photosRes, rsvpsRes, settingsRes, eventRes] = await Promise.all([
+      const [photosRes, foldersRes, rsvpsRes, settingsRes, eventRes] = await Promise.all([
         fetch("/api/admin/photos", { credentials: "include" }),
+        fetch("/api/admin/folders", { credentials: "include" }).catch(() => null),
         fetch("/api/admin/rsvps", { credentials: "include" }),
         fetch("/api/admin/settings", { credentials: "include" }),
         fetch("/api/admin/event", { credentials: "include" }),
@@ -291,6 +296,10 @@ export default function AdminPage() {
       if (photosRes.ok) {
         const d = await photosRes.json().catch(() => ({ photos: [] }));
         setPhotos(d.photos ?? []);
+      }
+      if (foldersRes?.ok) {
+        const d = await foldersRes.json().catch(() => ({ folders: [] }));
+        setFolders(d.folders ?? []);
       }
       if (rsvpsRes.ok) {
         const d = await rsvpsRes.json().catch(() => ({ rsvps: [], totalGuests: 0 }));
@@ -479,6 +488,7 @@ export default function AdminPage() {
   });
 
   const tabs: [Tab, string][] = [
+    ["bulk", "📁 Folders & Bulk Upload"],
     ["pending", `Pending (${counts.pending})`],
     ["approved", `Approved (${counts.approved})`],
     ["rejected", `Rejected (${counts.rejected})`],
@@ -550,6 +560,8 @@ export default function AdminPage() {
           ))}
         </div>
 
+        {tab === "bulk" && <AdminBulkUpload readOnly={!canEdit} onUploaded={load} />}
+
         {/* Photo review */}
         {(tab === "pending" || tab === "approved" || tab === "rejected") && (
           <div className="mt-6">
@@ -599,6 +611,11 @@ export default function AdminPage() {
                     />
                     <div className="p-4">
                       <p className="font-bold">{p.uploaderName}</p>
+                      {p.folderId != null && (
+                        <p className="mt-1 inline-block rounded-full bg-ocean/10 px-2.5 py-0.5 text-xs font-bold text-ocean-deep">
+                          📁 {folders.find((f) => f.id === p.folderId)?.name ?? "Folder"}
+                        </p>
+                      )}
                       {p.caption && <p className="mt-1 text-sm text-ink/70">{p.caption}</p>}
                       <p className="mt-1 text-xs text-ink/50">
                         {new Date(p.createdAt).toLocaleString()}
