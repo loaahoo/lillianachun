@@ -62,7 +62,7 @@ async function filesFromDrop(dt: DataTransfer): Promise<File[]> {
 
 let nextId = 0;
 
-export default function PhotoUpload() {
+export default function PhotoUpload({ source }: { source?: string } = {}) {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [name, setName] = useState("");
   const [caption, setCaption] = useState("");
@@ -117,6 +117,7 @@ export default function PhotoUpload() {
     form.append("file", item.file);
     form.append("uploaderName", name.trim());
     form.append("caption", caption.trim());
+    if (source) form.append("source", source);
     try {
       const res = await fetch("/api/photos/upload", { method: "POST", body: form });
       const data = await res.json().catch(() => ({}));

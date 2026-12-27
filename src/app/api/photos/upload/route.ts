@@ -12,7 +12,14 @@ export async function POST(req: NextRequest) {
     const form = await req.formData();
     const file = form.get("file");
     const uploaderName = String(form.get("uploaderName") ?? "").trim();
-    const caption = String(form.get("caption") ?? "").trim() || null;
+    const rawCaption = String(form.get("caption") ?? "").trim();
+    // Party-page uploads are tagged so the family can spot them in admin.
+    const caption =
+      form.get("source") === "party"
+        ? rawCaption
+          ? `Party: ${rawCaption}`
+          : "Party"
+        : rawCaption || null;
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "No photo or video file provided." }, { status: 400 });
