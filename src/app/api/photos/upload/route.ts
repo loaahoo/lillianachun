@@ -11,7 +11,8 @@ export async function POST(req: NextRequest) {
   try {
     const form = await req.formData();
     const file = form.get("file");
-    const uploaderName = String(form.get("uploaderName") ?? "").trim();
+    // Name is optional; the column is NOT NULL, so default blank to "Guest".
+    const uploaderName = String(form.get("uploaderName") ?? "").trim() || "Guest";
     const rawCaption = String(form.get("caption") ?? "").trim();
     // Party-page uploads are tagged so the family can spot them in admin.
     const caption =
@@ -23,9 +24,6 @@ export async function POST(req: NextRequest) {
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "No photo or video file provided." }, { status: 400 });
-    }
-    if (!uploaderName) {
-      return NextResponse.json({ error: "Please tell us your name." }, { status: 400 });
     }
     if (!ALLOWED_TYPES.includes(file.type)) {
       return NextResponse.json({ error: "Please upload a photo (JPG, PNG, WebP, GIF, or HEIC) or a video (MP4, MOV, or WebM)." }, { status: 400 });

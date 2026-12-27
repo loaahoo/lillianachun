@@ -143,10 +143,6 @@ export default function PhotoUpload({ source }: { source?: string } = {}) {
       setFormError("Add at least one photo first.");
       return;
     }
-    if (!name.trim()) {
-      setFormError("Please tell us your name.");
-      return;
-    }
     setFormError("");
     setBusy(true);
     setFinished(null);
@@ -328,7 +324,7 @@ export default function PhotoUpload({ source }: { source?: string } = {}) {
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor="uploader-name" className="mb-1 block text-sm font-bold text-ink">
-            Your name <span className="text-hibiscus">*</span>
+            Your name <span className="text-ink/50">(optional)</span>
           </label>
           <input
             id="uploader-name"
@@ -337,7 +333,6 @@ export default function PhotoUpload({ source }: { source?: string } = {}) {
             onChange={e => setName(e.target.value)}
             placeholder="e.g. Keiko from Waipahu"
             className="w-full rounded-xl border border-[color:var(--sand-deep)] bg-white px-4 py-2.5 outline-none ring-ocean/40 focus:ring-2"
-            required
           />
         </div>
         <div>
