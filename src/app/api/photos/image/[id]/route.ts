@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  * Approved photos are public; pending/rejected photos require an admin session.
  */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
@@ -40,6 +40,14 @@ export async function GET(
     if (!upstream.ok || !upstream.body) {
       return NextResponse.json({ error: "Image unavailable." }, { status: 502 });
     }
+    const download = req.nextUrl.searchParams.get("download") === "1";
+    const baseName =
+      (photo.blobPathname ?? `nanna-photo-${photo.id}`)
+        .split("/")
+        .pop()
+        ?.replace(/[^a-zA-Z0-9._-]/g, "_") || `nanna-photo-${photo.id}`;
+    const disposition = (name: string): Record<string, string> =>
+      download ? { "Content-Disposition": `attachment; filename="${name}"` } : {};
     // HEIC/HEIF (iPhone photos) do not render in most browsers, so convert
     // to JPEG on the fly. The CDN cache header below means each photo is
     // only converted once per cache window.
@@ -52,6 +60,7 @@ export async function GET(
         status: 200,
         headers: {
           "Content-Type": "image/jpeg",
+          ...disposition(baseName.replace(/\.(heic|heif)$/i, ".jpg")),
           "Cache-Control": "public, max-age=3600, s-maxage=86400",
         },
       });
@@ -61,6 +70,7 @@ export async function GET(
       headers: {
         "Content-Type":
           upstream.headers.get("content-type") ?? photo.mimeType ?? "image/jpeg",
+        ...disposition(baseName),
         "Cache-Control": "public, max-age=3600, s-maxage=86400",
       },
     });

@@ -85,7 +85,10 @@ export async function POST(req: NextRequest) {
     }
 
     const requireApproval = await getBoolSetting("requirePhotoApproval", true);
-    const partyFolder = await getFolderBySlug(PARTY_FOLDER_SLUG).catch(() => null);
+    const isParty = body.source === "party";
+    const partyFolder = isParty
+      ? await getFolderBySlug(PARTY_FOLDER_SLUG).catch(() => null)
+      : null;
 
     const inserted = await db
       .insert(photos)

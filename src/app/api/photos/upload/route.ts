@@ -66,8 +66,12 @@ export async function POST(req: NextRequest) {
     }
 
     const requireApproval = await getBoolSetting("requirePhotoApproval", true);
-    // All guest uploads land in the Party Photos folder.
-    const partyFolder = await getFolderBySlug(PARTY_FOLDER_SLUG).catch(() => null);
+    // Party-page uploads land in the Party Photos folder, kept separate
+    // from the gallery slideshow. Homepage uploads go to the gallery.
+    const isParty = form.get("source") === "party";
+    const partyFolder = isParty
+      ? await getFolderBySlug(PARTY_FOLDER_SLUG).catch(() => null)
+      : null;
 
     const inserted = await db.insert(photos).values({
       uploaderName,

@@ -241,14 +241,14 @@ export default function PhotoUpload({ source }: { source?: string } = {}) {
           {finished.done === 1
             ? "Your photo has been received."
             : `All ${finished.done} photos have been received.`}{" "}
-          Once the family approves them, they&apos;ll appear in Nanna&apos;s gallery for
-          everyone to enjoy.
+          Once the family approves them, they&apos;ll appear for everyone to
+          browse and download.
         </p>
         <button
           onClick={resetForMore}
           className="mt-4 rounded-full bg-ocean px-6 py-2.5 font-semibold text-white transition-colors hover:bg-ocean-deep"
         >
-          Share more photos
+          Share more photos & videos
         </button>
       </div>
     );
